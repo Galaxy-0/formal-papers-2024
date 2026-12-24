@@ -20,6 +20,16 @@ All theorems, lemmas, observations, and claims in Sections 2.1–2.4 of `arXiv:2
 
 In Section 2.4, the absence of a countable acyclic coloring (`¬ ∃ c : (ℝ × ℝ) → ℕ, uncountableTournament.IsAcyclicColoring c`) and the uncountable lower bound `ℵ₁ ≤ uncountableTournament.cardinalDichromaticNumber` are proved unconditionally under standard Lean axioms, while the vertex-count identity `#(ℝ × ℝ) = ℵ₁` and the exact equality `uncountableTournament.cardinalDichromaticNumber = ℵ₁` are proved under the explicit hypothesis `(hch : Cardinal.ContinuumHypothesis)`, matching the paper's use of the Continuum Hypothesis.
 
+### Restricting the construction without CH
+
+The interval argument for Theorem 2.13 works on a square of any uncountable
+subset of the reals. The extension `exists_aleph_one_tournament` chooses a
+subset of cardinality $\aleph_1$, proving that its square, with exactly the
+original adjacency rule (`gridTournament_adj_iff`), has both cardinality and
+dichromatic number $\aleph_1$ under the standard Lean axioms alone. The original
+statements on the entire real plane, including the conditional CH statements,
+are retained. This is an extension of the source argument, not a refutation.
+
 ## Module Structure
 
 | Paper Section | Lean Module | Main Declarations |
