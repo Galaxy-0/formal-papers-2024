@@ -16,6 +16,7 @@ public import Mathlib.Analysis.Real.Cardinality
 public import Mathlib.Data.EReal.Basic
 public import Mathlib.Topology.Instances.Real.Lemmas
 public import Mathlib.Topology.MetricSpace.ProperSpace
+public import Mathlib.SetTheory.Cardinal.Pigeonhole
 
 /-!
 # Uncountable Tournaments with Uncountable Dichromatic Number
@@ -54,7 +55,13 @@ Finite and Uncountable Dichromatic Number"* (`arXiv:2401.00829`), constructing t
 
 ## Formalization Notes
 
-None.
+The original Section 2.4 uses the Continuum Hypothesis to identify the real plane with a set
+of cardinality $\aleph_1$. The same interval argument applies to the restriction
+to any
+uncountable subset of the reals in both coordinates. Choosing such a subset of cardinality
+$\aleph_1$ yields the exact cardinality and dichromatic number unconditionally; see
+`exists_aleph_one_tournament`. This is an extension of the original result, not a claim
+that the source theorem is false.
 -/
 
 @[expose] public section
@@ -148,101 +155,89 @@ private lemma not_countable_univ_real : ¬ (Set.univ : Set ℝ).Countable := by
   rw [Cardinal.mk_univ, Cardinal.mk_real] at hle
   exact Cardinal.aleph0_lt_continuum.not_ge hle
 
-/-- **Uncountable tournament lower bound (unconditional core)**: `uncountableTournament` admits no
-acyclic `ℕ`-coloring (`ℵ₀`-acyclic coloring), proved unconditionally under standard Lean axioms.
--/
-theorem not_exists_nat_acyclicColoring_uncountableTournament :
-    ¬ ∃ c : (ℝ × ℝ) → ℕ, uncountableTournament.IsAcyclicColoring c := by
-  rintro ⟨c, hc⟩
-  have htri : uncountableTournament.IsTriangleFreeColoring c := hc.isTriangleFreeColoring
-  have hf_exists : ∀ r : ℝ,
-      ∃ j : ℕ, ∃ x₁ x₂ x₃ : ℝ,
+/-- If both coordinate sets are uncountable, a countable coloring cannot avoid
+the monochromatic triples with two outer points on one horizontal line and
+the middle point on another. -/
+private theorem exists_monochromatic_grid_triple (A B : Set ℝ)
+    (hA : ¬ A.Countable) (hB : ¬ B.Countable)
+    (c : ℝ × B → ℕ) :
+    ∃ (r r' : B) (x₁ x₂ x₃ : ℝ),
+      r ≠ r' ∧ x₁ ∈ A ∧ x₂ ∈ A ∧ x₃ ∈ A ∧
+      x₁ < x₂ ∧ x₂ < x₃ ∧ c (x₁, r) = c (x₂, r') ∧ c (x₂, r') = c (x₃, r) := by
+  classical
+  by_contra! habs
+  have hf_exists : ∀ r : B,
+      ∃ j : ℕ, ∃ x₁ x₂ x₃ : ℝ, x₁ ∈ A ∧ x₂ ∈ A ∧ x₃ ∈ A ∧
         x₁ < x₂ ∧ x₂ < x₃ ∧ c (x₁, r) = j ∧ c (x₂, r) = j ∧ c (x₃, r) = j := by
     intro r
-    by_contra hno
-    push Not at hno
-    have hfin : ∀ j : ℕ, ({x : ℝ | c (x, r) = j}).Countable := by
-      intro j
-      by_contra hunc
-      have hne1 : ({x : ℝ | c (x, r) = j}).Nonempty := by
-        by_contra he
-        rw [Set.not_nonempty_iff_eq_empty] at he
-        exact hunc (he ▸ Set.countable_empty)
-      obtain ⟨x₁, hx₁⟩ := hne1
-      have hne2 : (({x : ℝ | c (x, r) = j}) \ {x₁}).Nonempty := by
-        by_contra he
-        rw [Set.not_nonempty_iff_eq_empty, Set.sdiff_eq_empty] at he
-        exact hunc ((Set.countable_singleton x₁).mono he)
-      obtain ⟨x₂, hx₂, hx₂_ne⟩ := hne2
-      have hne3 : (({x : ℝ | c (x, r) = j}) \ {x₁, x₂}).Nonempty := by
-        by_contra he
-        rw [Set.not_nonempty_iff_eq_empty, Set.sdiff_eq_empty] at he
-        exact hunc (((Set.countable_singleton x₂).insert x₁).mono he)
-      obtain ⟨x₃, hx₃, hx₃_ne⟩ := hne3
-      simp only [Set.mem_insert_iff, Set.mem_singleton_iff, not_or] at hx₃_ne
-      rcases lt_trichotomy x₁ x₂ with h12 | rfl | h21
-      · rcases lt_trichotomy x₂ x₃ with h23 | rfl | h32
-        · exact absurd hx₃ (hno j x₁ x₂ x₃ h12 h23 hx₁ hx₂)
-        · exact hx₃_ne.2 rfl
-        · rcases lt_trichotomy x₁ x₃ with h13 | rfl | h31
-          · exact absurd hx₂ (hno j x₁ x₃ x₂ h13 h32 hx₁ hx₃)
-          · exact hx₃_ne.1 rfl
-          · exact absurd hx₂ (hno j x₃ x₁ x₂ h31 h12 hx₃ hx₁)
-      · exact hx₂_ne rfl
-      · rcases lt_trichotomy x₁ x₃ with h13 | rfl | h31
-        · exact absurd hx₃ (hno j x₂ x₁ x₃ h21 h13 hx₂ hx₁)
-        · exact hx₃_ne.1 rfl
-        · rcases lt_trichotomy x₂ x₃ with h23 | rfl | h32
-          · exact absurd hx₁ (hno j x₂ x₃ x₁ h23 h31 hx₂ hx₃)
-          · exact hx₃_ne.2 rfl
-          · exact absurd hx₁ (hno j x₃ x₂ x₁ h32 h21 hx₃ hx₂)
-    have huniv : (Set.univ : Set ℝ) = ⋃ j : ℕ, {x : ℝ | c (x, r) = j} := by
-      ext x; simp
-    exact not_countable_univ_real (huniv ▸ Set.countable_iUnion hfin)
-  classical
-  let f : ℝ → ℕ := fun r ↦ Nat.find (hf_exists r)
-  have hf_spec : ∀ r : ℝ,
-      ∃ x₁ x₂ x₃ : ℝ,
-        x₁ < x₂ ∧ x₂ < x₃ ∧ c (x₁, r) = f r ∧ c (x₂, r) = f r ∧ c (x₃, r) = f r :=
+    have : Uncountable A := by
+      exact not_countable_iff.mp (by simpa using hA)
+    have hmk : #(ℕ) < #A := by
+      rw [Cardinal.mk_nat]
+      exact Cardinal.aleph0_lt_mk_iff.mpr inferInstance
+    obtain ⟨j, hj⟩ := Cardinal.exists_uncountable_fiber (fun x : A ↦ c (x, r)) hmk
+    let T : Set A := (fun x : A ↦ c (x, r)) ⁻¹' {j}
+    have hTc : ¬ T.Countable := by
+      intro hh
+      have : Countable T := hh
+      exact (not_countable_iff.mpr hj) inferInstance
+    have hTinf : T.Infinite := fun hf ↦ hTc hf.countable
+    obtain ⟨a, ha⟩ := hTinf.nonempty
+    obtain ⟨b, hb, hba⟩ := (hTinf.sdiff (Set.finite_singleton a)).nonempty
+    obtain ⟨d, hd, hda⟩ := (hTinf.sdiff ((Set.finite_singleton b).insert a)).nonempty
+    have ha' : c (a, r) = j := ha
+    have hb' : c (b, r) = j := hb
+    have hd' : c (d, r) = j := hd
+    have hba' : b ≠ a := hba
+    have hda' : d ≠ a := fun h ↦ hda (by simp [h])
+    have hdb' : d ≠ b := fun h ↦ hda (by simp [h])
+    have h₁ : (a:ℝ) ≠ b := fun h ↦ hba' (Subtype.ext h.symm)
+    have h₂ : (a:ℝ) ≠ d := fun h ↦ hda' (Subtype.ext h.symm)
+    have h₃ : (b:ℝ) ≠ d := fun h ↦ hdb' (Subtype.ext h.symm)
+    rcases lt_or_gt_of_ne h₁ with hab | hba <;>
+      rcases lt_or_gt_of_ne h₂ with had | hda <;>
+      rcases lt_or_gt_of_ne h₃ with hbd | hdb
+    all_goals first
+      | exact ⟨j, a, b, d, a.property, b.property, d.property, hab, hbd, ha', hb', hd'⟩
+      | exact ⟨j, a, d, b, a.property, d.property, b.property, had, hdb, ha', hd', hb'⟩
+      | exact ⟨j, b, a, d, b.property, a.property, d.property, hba, had, hb', ha', hd'⟩
+      | exact ⟨j, b, d, a, b.property, d.property, a.property, hbd, hda, hb', hd', ha'⟩
+      | exact ⟨j, d, a, b, d.property, a.property, b.property, hda, hab, hd', ha', hb'⟩
+      | exact ⟨j, d, b, a, d.property, b.property, a.property, hdb, hba, hd', hb', ha'⟩
+  let f : B → ℕ := fun r ↦ Nat.find (hf_exists r)
+  have hf_spec : ∀ r : B, ∃ x₁ x₂ x₃ : ℝ, x₁ ∈ A ∧ x₂ ∈ A ∧ x₃ ∈ A ∧
+    x₁ < x₂ ∧ x₂ < x₃ ∧ c (x₁, r) = f r ∧ c (x₂, r) = f r ∧ c (x₃, r) = f r :=
     fun r ↦ Nat.find_spec (hf_exists r)
-  have hex_i : ∃ i₀ : ℕ, ¬ ({r : ℝ | f r = i₀}).Countable := by
-    by_contra hall
-    push Not at hall
-    have huniv : (Set.univ : Set ℝ) = ⋃ i₀ : ℕ, {r : ℝ | f r = i₀} := by
-      ext r; simp
-    exact not_countable_univ_real (huniv ▸ Set.countable_iUnion hall)
-  obtain ⟨i₀, hS_unc⟩ := hex_i
-  let S : Set ℝ := {r : ℝ | f r = i₀}
-  let X : ℝ → Set ℝ := fun r ↦ {x : ℝ | c (x, r) = i₀}
-  let m : ℝ → EReal := fun r ↦ sInf ((fun x : ℝ ↦ (x : EReal)) '' X r)
-  let M : ℝ → EReal := fun r ↦ sSup ((fun x : ℝ ↦ (x : EReal)) '' X r)
-  let I : ℝ → Set ℝ := fun r ↦ {x : ℝ | m r < (x : EReal) ∧ (x : EReal) < M r}
+  have : Uncountable B := not_countable_iff.mp (by simpa using hB)
+  have hmk : #(ℕ) < #B := by rw [Cardinal.mk_nat]; exact Cardinal.aleph0_lt_mk_iff.mpr inferInstance
+  obtain ⟨i₀, hi₀⟩ := Cardinal.exists_uncountable_fiber f hmk
+  let S : Set B := {r : B | f r = i₀}
+  have hS_unc : ¬ S.Countable := by
+    intro hh
+    have : Countable S := hh
+    exact (not_countable_iff.mpr hi₀) (show Countable (f ⁻¹' {i₀}) from hh)
+  let X : B → Set ℝ := fun r ↦ {x : ℝ | x ∈ A ∧ c (x, r) = i₀}
+  let m : B → EReal := fun r ↦ sInf ((fun x : ℝ ↦ (x : EReal)) '' X r)
+  let M : B → EReal := fun r ↦ sSup ((fun x : ℝ ↦ (x : EReal)) '' X r)
+  let I : B → Set ℝ := fun r ↦ {x : ℝ | m r < (x : EReal) ∧ (x : EReal) < M r}
   have h_mid : ∀ r ∈ S, ∃ x : ℝ, x ∈ X r ∧ x ∈ I r := by
     intro r hr
     have hfr : f r = i₀ := hr
-    obtain ⟨x₁, x₂, x₃, h12, h23, hc1, hc2, hc3⟩ := hf_spec r
+    obtain ⟨x₁, x₂, x₃, ha1, ha2, ha3, h12, h23, hc1, hc2, hc3⟩ := hf_spec r
     rw [hfr] at hc1 hc2 hc3
-    refine ⟨x₂, hc2, ?_, ?_⟩
-    · exact lt_of_le_of_lt (sInf_le ⟨x₁, hc1, rfl⟩) (EReal.coe_lt_coe h12)
-    · exact lt_of_lt_of_le (EReal.coe_lt_coe h23) (le_sSup ⟨x₃, hc3, rfl⟩)
+    refine ⟨x₂, ⟨ha2, hc2⟩, ?_, ?_⟩
+    · exact lt_of_le_of_lt (sInf_le ⟨x₁, ⟨ha1, hc1⟩, rfl⟩) (EReal.coe_lt_coe h12)
+    · exact lt_of_lt_of_le (EReal.coe_lt_coe h23) (le_sSup ⟨x₃, ⟨ha3, hc3⟩, rfl⟩)
   have hne : ∀ r ∈ S, (I r).Nonempty := fun r hr ↦
     let ⟨x, _, hxI⟩ := h_mid r hr; ⟨x, hxI⟩
-  have hno_cross : ∀ {r r' : ℝ}, r ≠ r' → ∀ {x' : ℝ}, x' ∈ X r' → x' ∉ I r := by
+  have hno_cross : ∀ {r r' : B}, r ≠ r' → ∀ {x' : ℝ}, x' ∈ X r' → x' ∉ I r := by
     intro r r' hne_rr' x' hx' hx'I
     obtain ⟨hm_lt, hlt_M⟩ := hx'I
     obtain ⟨y₁, ⟨x₁, hx₁, rfl⟩, h1⟩ := sInf_lt_iff.mp hm_lt
     obtain ⟨y₂, ⟨x₂, hx₂, rfl⟩, h2⟩ := lt_sSup_iff.mp hlt_M
     rw [EReal.coe_lt_coe_iff] at h1 h2
-    have hadj12 : uncountableTournament.Adj (x₁, r) (x₂, r) :=
-      .inl ⟨rfl, Prod.Lex.toLex_lt_toLex.mpr (.inl (h1.trans h2))⟩
-    have hadj2x : uncountableTournament.Adj (x₂, r) (x', r') :=
-      .inr ⟨hne_rr', Prod.Lex.toLex_lt_toLex.mpr (.inl h2)⟩
-    have hadjx1 : uncountableTournament.Adj (x', r') (x₁, r) :=
-      .inr ⟨hne_rr'.symm, Prod.Lex.toLex_lt_toLex.mpr (.inl h1)⟩
-    have htf :=
-      isTournament_uncountableTournament.isOriented.isTriangleFreeColoring_iff_forall_not_adj.mp
-        htri
-    exact htf i₀ (x₁, r) (x₂, r) (x', r') hx₁ hx₂ hx' ⟨hadj12, hadj2x, hadjx1⟩
+    exact habs r r' x₁ x' x₂ hne_rr' hx₁.1 hx'.1 hx₂.1 h1 h2
+      (hx₁.2.trans hx'.2.symm) (hx'.2.trans hx₂.2.symm)
   have hdisj : S.PairwiseDisjoint I := by
     intro r hr r' hr' hne_rr'
     rw [Function.onFun, Set.disjoint_left]
@@ -268,6 +263,100 @@ theorem not_exists_nat_acyclicColoring_uncountableTournament :
         obtain ⟨xmid, hxmidX, hxmidI⟩ := h_mid r hr
         exact hno_cross hne_rr'.symm hxmidX ⟨hm'.trans_lt hxmidI.1, hxmidI.2.trans_le hM'⟩
   exact hS_unc (countable_of_pairwise_disjoint_ereal_interval m M hdisj hne)
+
+
+/-- The original grid adjacency rule on a square of real subtypes. -/
+def gridAdj {S : Set ℝ} (p q : S × S) : Prop :=
+  (p.2 = q.2 ∧ toLex p < toLex q) ∨ (p.2 ≠ q.2 ∧ toLex q < toLex p)
+
+private theorem gridAdj_tournament {S : Set ℝ} :
+    (∀ p : S × S, ¬ gridAdj p p) ∧
+      ∀ p q : S × S, p ≠ q → (gridAdj p q ↔ ¬ gridAdj q p) := by
+  refine ⟨fun p hp ↦ hp.elim (fun h ↦ lt_irrefl _ h.2) (fun h ↦ lt_irrefl _ h.2), ?_⟩
+  intro p q hne
+  have hlex : toLex p ≠ toLex q := fun h ↦ hne (ofLex.injective h)
+  rcases lt_or_gt_of_ne hlex with hlt | hgt <;> by_cases hc : p.2 = q.2
+  · simp [gridAdj, hlt, hlt.not_gt, hc]
+  · simp [gridAdj, hlt, hlt.not_gt, hc, Ne.symm hc]
+  · simp [gridAdj, hgt, hgt.not_gt, hc]
+  · simp [gridAdj, hgt, hgt.not_gt, hc, Ne.symm hc]
+
+private theorem grid_mono_cycle (S : Set ℝ) (hS : ¬ S.Countable) (c : S × S → ℕ) :
+    ∃ a b d : S × S, c a = c b ∧ c b = c d ∧ gridAdj a b ∧ gridAdj b d ∧ gridAdj d a := by
+  classical
+  let cc : ℝ × S → ℕ := fun z ↦ if h : z.1 ∈ S then c (⟨z.1, h⟩, z.2) else 0
+  obtain ⟨r, r', x₁, x₂, x₃, hr, h₁, h₂, h₃, h12, h23, hc12, hc23⟩ :=
+    exists_monochromatic_grid_triple S S hS hS cc
+  have H12 : c (⟨x₁, h₁⟩, r) = c (⟨x₂, h₂⟩, r') := by simpa [cc, h₁, h₂] using hc12
+  have H23 : c (⟨x₂, h₂⟩, r') = c (⟨x₃, h₃⟩, r) := by simpa [cc, h₂, h₃] using hc23
+  refine ⟨(⟨x₁, h₁⟩, r),(⟨x₃, h₃⟩, r),(⟨x₂, h₂⟩, r'), H12.trans H23, H23.symm, ?_, ?_, ?_⟩
+  · exact .inl ⟨rfl, Prod.Lex.toLex_lt_toLex.mpr (.inl (h12.trans h23))⟩
+  · exact .inr ⟨hr, Prod.Lex.toLex_lt_toLex.mpr (.inl h23)⟩
+  · exact .inr ⟨hr.symm, Prod.Lex.toLex_lt_toLex.mpr (.inl h12)⟩
+
+/-- The restriction of the grid tournament to a square on a subset of the real line. -/
+def gridTournament (S : Set ℝ) : Digraph (S × S) where
+  Adj := gridAdj
+
+/-- On the restricted carrier the edges agree exactly with the original real-plane tournament. -/
+theorem gridTournament_adj_iff (S : Set ℝ) (p q : S × S) :
+    (gridTournament S).Adj p q ↔
+      uncountableTournament.Adj (p.1.val, p.2.val) (q.1.val, q.2.val) := by
+  simp [gridTournament, gridAdj, Prod.Lex.lt_iff, Subtype.ext_iff]
+
+theorem gridTournament_isTournament (S : Set ℝ) : (gridTournament S).IsTournament := by
+  rw [Digraph.isTournament_iff_isLoopless_and_forall_ne, Digraph.isLoopless_iff]
+  exact ⟨gridAdj_tournament.1, gridAdj_tournament.2⟩
+
+theorem gridTournament_not_exists_nat (S : Set ℝ) (hS : ¬ S.Countable) :
+    ¬ ∃ c : S × S → ℕ, (gridTournament S).IsAcyclicColoring c := by
+  rintro ⟨c, hc⟩
+  obtain ⟨a, b, d, hab, hbd, ha, hb, hd⟩ := grid_mono_cycle S hS c
+  exact ((gridTournament_isTournament S).isOriented.isTriangleFreeColoring_iff_forall_not_adj.mp
+    hc.isTriangleFreeColoring) (c b) a b d hab rfl hbd.symm ⟨ha, hb, hd⟩
+
+/-- Sadhukhan’s grid construction yields an $\aleph_1$-vertex tournament with
+dichromatic number $\aleph_1$ without assuming the Continuum Hypothesis, by restricting
+both coordinate sets to cardinality $\aleph_1$. This is an extension of Section 2.4. -/
+theorem exists_aleph_one_tournament :
+    ∃ S : Set ℝ, #(S × S) = (ℵ₁ : Cardinal.{0}) ∧
+      (gridTournament S).IsTournament ∧
+      (gridTournament S).cardinalDichromaticNumber = (ℵ₁ : Cardinal.{0}) := by
+  have hle : (ℵ₁ : Cardinal.{0}) ≤ #ℝ := by
+    rw [Cardinal.mk_real, Cardinal.aleph_one_le_iff]
+    exact Cardinal.aleph0_lt_continuum
+  obtain ⟨S, hS⟩ := Cardinal.le_mk_iff_exists_set.mp hle
+  have hunc : ¬ S.Countable := by
+    intro hc
+    have h := Cardinal.le_aleph0_iff_set_countable.mpr hc
+    rw [hS] at h
+    exact Cardinal.aleph0_lt_aleph_one.not_ge h
+  have hcard : #(S × S) = (ℵ₁ : Cardinal.{0}) := by
+    rw [Cardinal.mk_prod, Cardinal.lift_id, hS]
+    exact Cardinal.mul_eq_self (Cardinal.aleph0_le_aleph 1)
+  have ht := gridTournament_isTournament S
+  refine ⟨S, hcard, ht, le_antisymm ?_ ?_⟩
+  · exact ht.isLoopless.cardinalDichromaticNumber_le_mk.trans_eq hcard
+  · exact ht.isLoopless.aleph_one_le_cardinalDichromaticNumber_of_not_exists_nat
+      (gridTournament_not_exists_nat S hunc)
+
+/-- The full real-plane tournament has no countable acyclic coloring. -/
+theorem not_exists_nat_acyclicColoring_uncountableTournament :
+    ¬ ∃ c : (ℝ × ℝ) → ℕ, uncountableTournament.IsAcyclicColoring c := by
+  rintro ⟨c, hc⟩
+  obtain ⟨r, r', x₁, x₂, x₃, hr, _, _, _, h12, h23, hc12, hc23⟩ :=
+    exists_monochromatic_grid_triple Set.univ Set.univ not_countable_univ_real
+      not_countable_univ_real (fun p ↦ c (p.1, p.2.val))
+  have hr' : r.val ≠ r'.val := fun h ↦ hr (Subtype.ext h)
+  have ha : uncountableTournament.Adj (x₁, r.val) (x₃, r.val) :=
+    .inl ⟨rfl, Prod.Lex.toLex_lt_toLex.mpr (.inl (h12.trans h23))⟩
+  have hb : uncountableTournament.Adj (x₃, r.val) (x₂, r'.val) :=
+    .inr ⟨hr', Prod.Lex.toLex_lt_toLex.mpr (.inl h23)⟩
+  have hd : uncountableTournament.Adj (x₂, r'.val) (x₁, r.val) :=
+    .inr ⟨hr'.symm, Prod.Lex.toLex_lt_toLex.mpr (.inl h12)⟩
+  exact (isTournament_uncountableTournament.isOriented.isTriangleFreeColoring_iff_forall_not_adj.mp
+    hc.isTriangleFreeColoring) (c (x₂, r'.val)) (x₁, r.val) (x₃, r.val) (x₂, r'.val)
+      hc12 hc23.symm rfl ⟨ha, hb, hd⟩
 
 /-- **Uncountable cardinal dichromatic bound**: `uncountableTournament` has uncountable cardinal
 dichromatic number, i.e., `ℵ₁ ≤ uncountableTournament.cardinalDichromaticNumber`, proved under
