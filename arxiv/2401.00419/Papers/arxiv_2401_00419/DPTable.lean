@@ -909,4 +909,17 @@ theorem dpTable_eq_jLoop {P K : ℕ} (cap : Fin P → Fin K → ℕ) (demand : F
     have hv_eq : vL = v := le_antisymm hvL_le (hprod' ▸ hleL)
     exact hv_eq ▸ hvL
 
+
+/-- A positive-demand boundary case of Algorithm 1 (Section 5.2). Two size-one jobs fit
+in one period when λ = 2, but the first job's remaining scale budget is 1/2. The
+printed loop bounds omit this budget as well as zero volume and zero scale. -/
+theorem dpBool_halfScale_boundary :
+    let cap : Fin 2 → Fin 2 → ℕ := fun _ _ ↦ 1
+    let demand : Fin 2 → ℕ := fun _ ↦ 1
+    dpBool cap demand 2 2 0 1 1 = true ∧
+      dpBool cap demand 2 2 1 2 2 = true ∧
+      dpBool cap demand 2 2 1 1 2 = false ∧
+      dpTable cap demand 2 0 0 0 0 = some 0 := by
+  norm_num [dpBool, dpTable, optGe, maxOpt, scaleWeight]
+
 end Papers.arxiv_2401_00419
